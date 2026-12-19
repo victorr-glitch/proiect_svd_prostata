@@ -6,7 +6,7 @@
 \usepackage{graphicx,booktabs,float,hyperref,geometry,enumitem}
 \geometry{margin=2.5cm}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black}
-\newcommand{\repo}{https://github.com/USERNAME/svd-prostata} % <-- înlocuiți USERNAME
+\newcommand{\repo}{https://github.com/victorr-glitch/proiect_svd_prostata}
 \newcommand{\R}{\mathbb{R}}
 \DeclareMathOperator{\rang}{rang}
 \DeclareMathOperator{\Ker}{Ker}
@@ -21,9 +21,8 @@
 \newtheorem*{observatie}{Observație}
 
 \title{Descompunerea în valori singulare (SVD) pentru separarea imaginilor\\
-de inflamație prostatică și de cancer de prostată\\[2pt]
-\large Partea teoretică, metodologia și verificarea numerică}
-\author{}
+de inflamație prostatică și de cancer de prostată}
+\author{Andrei Victor-Stefan \\ Grupa 1034}
 \date{19 decembrie 2026}
 
 \begin{document}
@@ -33,13 +32,13 @@ Depozit GitHub (cod, teste, figuri): \url{\repo}
 \end{center}
 
 \begin{abstract}
-Se studiază, matematic și numeric, utilizarea descompunerii în valori singulare (SVD) pentru a
-separa două clase de imagini medicale: zone cu inflamație (prostatită) și zone cu cancer de prostată.
+Lucrarea folosește descompunerea în valori singulare (SVD) ca să separe două clase de imagini medicale:
+zone cu inflamație (prostatită) și zone cu cancer de prostată.
 Partea teoretică este demonstrată complet: existența SVD, teorema Eckart--Young--Mirsky (în norma
 spectrală și Frobenius), inegalitatea lui Weyl și stabilitatea valorilor singulare la zgomot,
 legătura cu analiza componentelor principale și justificarea unui clasificator pe subspații SVD
-(regula reziduului minim) ca regulă de verosimilitate maximă. Metoda este verificată pe un set de
-date \emph{simulat}; lucrarea nu are pretenții de validare clinică.
+(regula reziduului minim) ca regulă de verosimilitate maximă. Experimentele folosesc un set de
+date \emph{simulat}, deci lucrarea nu pretinde nicio validare clinică.
 \end{abstract}
 
 \section{Introducere și precizări}
@@ -56,8 +55,8 @@ estompate \cite{pirads}. Cele două tipare se pot suprapune, motiv pentru care d
 de câțiva vectori singulari, iar clasele pot fi separate comparând cât de bine este reprezentată o imagine nouă în
 subspațiul fiecărei clase.
 
-\textbf{Ce nu este acest proiect.} Nu este un instrument de diagnostic. Datele din experiment sunt simulate
-(secț.~\ref{sec:date}); acuratețile raportate arată doar că metoda funcționează pe modelul ales, nu performanța pe pacienți.
+\textbf{Limitele proiectului.} Proiectul nu este un instrument de diagnostic. Datele sunt simulate
+(secț.~\ref{sec:date}), așa că acuratețile raportate arată doar că metoda merge pe modelul ales, nu cât de bine ar merge pe pacienți.
 
 \section{Preliminarii și notații}
 Fie $A\in\R^{m\times n}$, $p=\min(m,n)$. $\|x\|$ este norma euclidiană, $\|A\|_2=\max_{\|x\|=1}\|Ax\|$ norma
@@ -144,8 +143,8 @@ Pentru orice perturbație $E$ și orice $i\le p$: $|\sigma_i(A+E)-\sigma_i(A)|\l
 \begin{proof}
 Din \eqref{eq:weyl} cu $j=1$: $\sigma_i(A+E)\le\sigma_i(A)+\sigma_1(E)$; aplicând din nou lui $A=(A+E)+(-E)$ se obține inegalitatea inversă. \qedhere
 \end{proof}
-Corolarul arată că valorile singulare (deci și „energia'' fiecărei componente'') variază cel mult cu $\|E\|_2$ la zgomot
-de măsură; nu spune însă nimic despre vectorii singulari când valorile singulare sunt apropiate (acolo apare nevoie de teoria Davis--Kahan \cite{golub}).
+Deci zgomotul $E$ mută fiecare valoare singulară cu cel mult $\|E\|_2$, iar „energia'' unei componente se schimbă și ea în limite controlate.
+Corolarul nu spune nimic despre vectorii singulari când valorile singulare sunt apropiate; acolo intervine teoria Davis--Kahan \cite{golub}.
 
 \section{Legătura cu analiza componentelor principale}
 Fie $x_1,\dots,x_N\in\R^d$ imaginile vectorizate, $\mu=\frac1N\sum x_i$, iar $X_c\in\R^{N\times d}$ matricea cu rândurile $(x_i-\mu)^T$.
@@ -202,7 +201,7 @@ Pe date reale este obligatorie împărțirea \emph{pe pacient} (nu pe imagine), 
 \begin{figure}[H]\centering\includegraphics[width=.72\linewidth]{../results/fig1_exemple.png}
 \caption{Exemple de patch-uri simulate și imaginile medii pe clasă.}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=\linewidth]{../results/fig2_spectru.png}
-\caption{Spectrul singular al datelor centrate. Primele 5 componente explică $10{,}7\%,\,9{,}1\%,\,7{,}3\%,\,4{,}8\%,\,4{,}1\%$ din energie; pragul de $95\%$ cere $k=260$ — zgomotul pixel cu pixel „umple'' coada spectrului, de aceea $k$ nu se alege după energie, ci prin validare.}\end{figure}
+\caption{Spectrul singular al datelor centrate. Primele 5 componente explică $10{,}7\%,\,9{,}1\%,\,7{,}3\%,\,4{,}8\%,\,4{,}1\%$ din energie; pragul de $95\%$ cere $k=260$. Zgomotul pixel cu pixel „umple'' coada spectrului, de aceea $k$ nu se alege după energie, ci prin validare.}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=.8\linewidth]{../results/fig3_imagini_singulare.png}
 \caption{Primele 8 imagini singulare $v_i$ (pe antrenare).}\end{figure}
 
@@ -228,7 +227,7 @@ Intervalul de încredere este larg la $n=180$ (aproximativ $\pm2$--$3$ puncte pr
 \begin{figure}[H]\centering\includegraphics[width=.55\linewidth]{../results/fig7_zgomot.png}\caption{Acuratețea pe test la adăugarea de zgomot gaussian cu abaterea $\sigma$ (modelele sunt antrenate pe date fără zgomot suplimentar).}\end{figure}
 \begin{center}\small\input{tab_weyl.tex}\end{center}
 Deviația maximă a valorilor singulare rămâne sub $\|E\|_2$, conform teoremei. Clasificatorul pe subspații este mai bun la zgomot mic, dar degradează mai rapid la zgomot mare
-($\sigma=0{,}4$), în timp ce centroidul pe pixeli — mai puțin precis — este mai stabil.
+($\sigma=0{,}4$), în timp ce centroidul pe pixeli, mai puțin precis, este mai stabil.
 
 \section{Limitări și considerații etice}
 \begin{itemize}[nosep]
@@ -239,9 +238,9 @@ Deviația maximă a valorilor singulare rămâne sub $\|E\|_2$, conform teoremei
 \end{itemize}
 
 \section{Concluzii}
-Teoria SVD oferă (1) baze ortonormate optime pentru reprezentarea compactă a imaginilor (Teorema~\ref{thm:ey}, Prop.~\ref{prop:pca}),
-(2) garanții de stabilitate la zgomot pentru spectru (Cor.~\ref{cor:weyl}) și (3) o regulă de decizie justificată probabilistic (Prop.~\ref{prop:clas}).
-Pe date simulate, clasificarea prin subspații SVD a obținut acuratețe $97{,}8\%$ și AUC $0{,}997$ pe test. Pasul următor natural este aplicarea
+SVD dă baze ortonormate optime pentru reprezentarea compactă a imaginilor (Teorema~\ref{thm:ey}, Prop.~\ref{prop:pca}),
+în plus spectrul se schimbă puțin la zgomot (Cor.~\ref{cor:weyl}), iar clasificarea prin reziduu minim are o justificare probabilistică (Prop.~\ref{prop:clas}).
+Pe datele simulate, clasificarea prin subspații SVD a avut acuratețe $97{,}8\%$ și AUC $0{,}997$ pe test. Următorul pas ar fi rularea
 aceluiași cod pe un set public anonimizat (de ex.\ PROSTATEx \cite{prostatex}), cu împărțire pe pacient.
 
 \begin{thebibliography}{9}

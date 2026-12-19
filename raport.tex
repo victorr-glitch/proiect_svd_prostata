@@ -1,0 +1,256 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}\setmainlanguage{romanian}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs,float,hyperref,geometry,enumitem}
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black}
+\newcommand{\repo}{https://github.com/victorr-glitch/proiect_svd_prostata}
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\rang}{rang}
+\DeclareMathOperator{\Ker}{Ker}
+\DeclareMathOperator{\Imag}{Im}
+\newtheorem{teorema}{Teorema}
+\newtheorem{lema}[teorema]{Lema}
+\newtheorem{propozitie}[teorema]{Propoziția}
+\newtheorem{corolar}[teorema]{Corolarul}
+\theoremstyle{definition}
+\newtheorem{definitie}[teorema]{Definiția}
+\theoremstyle{remark}
+\newtheorem*{observatie}{Observație}
+
+\title{Descompunerea în valori singulare (SVD) pentru separarea imaginilor\\
+de inflamație prostatică și de cancer de prostată}
+\author{Andrei Victor-Stefan \\ Grupa 1034}
+\date{19 decembrie 2026}
+
+\begin{document}
+\maketitle
+\begin{center}
+Depozit GitHub (cod, teste, figuri): \url{\repo}
+\end{center}
+
+\begin{abstract}
+Lucrarea folosește descompunerea în valori singulare (SVD) ca să separe două clase de imagini medicale:
+zone cu inflamație (prostatită) și zone cu cancer de prostată.
+Partea teoretică este demonstrată complet: existența SVD, teorema Eckart--Young--Mirsky (în norma
+spectrală și Frobenius), inegalitatea lui Weyl și stabilitatea valorilor singulare la zgomot,
+legătura cu analiza componentelor principale și justificarea unui clasificator pe subspații SVD
+(regula reziduului minim) ca regulă de verosimilitate maximă. Experimentele folosesc un set de
+date \emph{simulat}, deci lucrarea nu pretinde nicio validare clinică.
+\end{abstract}
+
+\section{Introducere și precizări}
+\textbf{Modalitatea de imagistică.} Prostata nu se evaluează în practică prin radiografie clasică (raze X), care nu
+diferențiază țesuturile moi. Standardul pentru localizarea leziunilor suspecte este RMN multiparametric
+(secvențele T2, difuzie/ADC, contrast dinamic), iar ghidul de raportare este PI-RADS v2.1 \cite{pirads}. Prin urmare,
+în acest proiect „imaginea'' este un \emph{patch} în tonuri de gri decupat dintr-o regiune de interes (ROI) a unei
+imagini T2; metoda matematică este însă identică pentru orice modalitate.
+
+\textbf{Dificultatea problemei.} Pe T2, cancerul apare de regulă ca o leziune \emph{focală}, hipointensă, omogenă
+și bine delimitată, în timp ce inflamația produce o scădere \emph{difuză} a semnalului, în pană sau bandă, cu margini
+estompate \cite{pirads}. Cele două tipare se pot suprapune, motiv pentru care diagnosticul final este histopatologic
+(biopsie). Ideea proiectului: structura „dominantă'' a fiecărei clase (formă, scară spațială, contrast) este captată
+de câțiva vectori singulari, iar clasele pot fi separate comparând cât de bine este reprezentată o imagine nouă în
+subspațiul fiecărei clase.
+
+\textbf{Limitele proiectului.} Proiectul nu este un instrument de diagnostic. Datele sunt simulate
+(secț.~\ref{sec:date}), așa că acuratețile raportate arată doar că metoda merge pe modelul ales, nu cât de bine ar merge pe pacienți.
+
+\section{Preliminarii și notații}
+Fie $A\in\R^{m\times n}$, $p=\min(m,n)$. $\|x\|$ este norma euclidiană, $\|A\|_2=\max_{\|x\|=1}\|Ax\|$ norma
+spectrală, $\|A\|_F^2=\sum_{i,j}a_{ij}^2=\operatorname{tr}(A^TA)$ norma Frobenius. O matrice $Q$ este
+\emph{ortogonală} dacă $Q^TQ=I$. Pentru $Q$ ortogonală, $\|Qx\|=\|x\|$, deci $\|QA\|_2=\|AQ\|_2=\|A\|_2$ și, prin urmare,
+$\|QA\|_F=\|AQ\|_F=\|A\|_F$ (se folosește $\operatorname{tr}(A^TQ^TQA)=\operatorname{tr}(A^TA)$ și ciclicitatea urmei).
+Folosim teorema spectrală: orice matrice simetrică $S\in\R^{n\times n}$ are o bază ortonormată de vectori proprii
+și valori proprii reale.
+
+\section{Descompunerea în valori singulare}
+\begin{teorema}[SVD]\label{thm:svd}
+Pentru orice $A\in\R^{m\times n}$ există $U\in\R^{m\times m}$, $V\in\R^{n\times n}$ ortogonale și numerele
+$\sigma_1\ge\dots\ge\sigma_p\ge0$ astfel încât $A=U\Sigma V^T$, unde $\Sigma\in\R^{m\times n}$ are $\Sigma_{ii}=\sigma_i$
+și zero în rest. Numerele $\sigma_i$ sunt unic determinate.
+\end{teorema}
+\begin{proof}
+$A^TA$ este simetrică și pozitiv semidefinită ($x^TA^TAx=\|Ax\|^2\ge0$). Conform teoremei spectrale există o bază
+ortonormată $v_1,\dots,v_n$ cu $A^TAv_i=\lambda_iv_i$, $\lambda_1\ge\dots\ge\lambda_n\ge0$, și $\lambda_i=\|Av_i\|^2$.
+Fie $\sigma_i=\sqrt{\lambda_i}$ și $r$ numărul indicilor cu $\sigma_i>0$. Pentru $i\le r$ definim $u_i=Av_i/\sigma_i$. Atunci
+\[
+u_i^Tu_j=\frac{v_i^TA^TAv_j}{\sigma_i\sigma_j}=\frac{\lambda_j\,v_i^Tv_j}{\sigma_i\sigma_j}=\delta_{ij},
+\]
+deci $u_1,\dots,u_r$ sunt ortonormați; îi completăm la o bază ortonormată $u_1,\dots,u_m$ a lui $\R^m$.
+Pentru $i>r$, $\|Av_i\|^2=\lambda_i=0$, deci $Av_i=0$. Astfel $Av_i=\sigma_iu_i$ pentru orice $i\le p$ (cu $\sigma_i=0$ unde e cazul)
+și $Av_i=0$ pentru $i>p$, adică $AV=U\Sigma$, deci $A=U\Sigma V^T$. Unicitatea: din $A^TA=V\Sigma^T\Sigma V^T$,
+$\sigma_i^2$ sunt valorile proprii ale lui $A^TA$ (numere unic determinate). \qedhere
+\end{proof}
+
+Coloanele $u_i$ (resp.\ $v_i$) se numesc vectori singulari la stânga (resp.\ la dreapta). Dacă rândurile lui $A$ sunt
+imagini vectorizate, $v_i$ trăiesc în spațiul pixelilor și sunt „imagini singulare''.
+
+\begin{propozitie}[consecințe]\label{prop:cons}
+Fie $r$ numărul valorilor singulare nenule. Atunci:
+(a) $\rang A=r$ și $A=\sum_{i=1}^r\sigma_iu_iv_i^T$;
+(b) $\Ker A=\operatorname{span}\{v_{r+1},\dots,v_n\}$, $\Imag A=\operatorname{span}\{u_1,\dots,u_r\}$;
+(c) $\|A\|_2=\sigma_1$ și $\|A\|_F^2=\sum_i\sigma_i^2$;
+(d) $\sigma_i^2$ sunt valorile proprii nenule comune ale lui $A^TA$ și $AA^T$.
+\end{propozitie}
+\begin{proof}
+(a),(b): din $Av_i=\sigma_iu_i$ pentru $i\le r$ și $Av_i=0$ pentru $i>r$, iar $\{u_i\}_{i\le r}$ independenți.
+(c): cum $U,V$ sunt ortogonale, $\|A\|_2=\|\Sigma\|_2=\max_{\|y\|=1}\big(\sum\sigma_i^2y_i^2\big)^{1/2}=\sigma_1$ și
+$\|A\|_F=\|\Sigma\|_F$. (d): $AA^T=U\Sigma\Sigma^TU^T$. \qedhere
+\end{proof}
+
+\begin{lema}[caracterizare min--max]\label{lem:cf}
+$\sigma_k(A)=\max_{\dim S=k}\ \min_{x\in S,\|x\|=1}\|Ax\|$ (maximul pe subspații $S\subseteq\R^n$).
+\end{lema}
+\begin{proof}
+Pentru $S=\operatorname{span}\{v_1,\dots,v_k\}$ și $x=\sum_{i\le k}y_iv_i$ avem $\|Ax\|^2=\sum_{i\le k}\sigma_i^2y_i^2\ge\sigma_k^2$,
+deci maximul este $\ge\sigma_k$. Reciproc, fie $\dim S=k$. Cum $\dim S+\dim\operatorname{span}\{v_k,\dots,v_n\}=k+(n-k+1)>n$,
+există $x\ne0$ unitar în intersecție, iar $\|Ax\|^2=\sum_{i\ge k}\sigma_i^2y_i^2\le\sigma_k^2$. Deci minimul pe $S$ este $\le\sigma_k$. \qedhere
+\end{proof}
+
+\section{Aproximarea de rang mic}
+Pentru $k\le r$ notăm $A_k=\sum_{i=1}^k\sigma_iu_iv_i^T$ (rang $k$).
+\begin{teorema}[Eckart--Young--Mirsky]\label{thm:ey}
+Pentru orice $B$ cu $\rang B\le k<p$:
+\[
+\text{(i)}\ \|A-B\|_2\ge\sigma_{k+1}=\|A-A_k\|_2,\qquad
+\text{(ii)}\ \|A-B\|_F^2\ge\sum_{i>k}\sigma_i^2=\|A-A_k\|_F^2 .
+\]
+\end{teorema}
+\begin{proof}
+Egalitățile din dreapta: $A-A_k=\sum_{i>k}\sigma_iu_iv_i^T$ are valorile singulare $\sigma_{k+1},\dots$ (Prop.~\ref{prop:cons}(c)).
+
+(i) $\dim\Ker B\ge n-k$ și $\dim\operatorname{span}\{v_1,\dots,v_{k+1}\}=k+1$, deci au un vector unitar comun $x=\sum_{i\le k+1}y_iv_i$. Atunci
+$\|(A-B)x\|^2=\|Ax\|^2=\sum_{i\le k+1}\sigma_i^2y_i^2\ge\sigma_{k+1}^2$.
+
+(ii) Demonstrăm întâi \textbf{inegalitatea lui Weyl}: pentru orice $M,N$ și $i,j\ge1$ cu $i+j-1\le p$,
+\begin{equation}\label{eq:weyl}
+\sigma_{i+j-1}(M+N)\le\sigma_i(M)+\sigma_j(N).
+\end{equation}
+Fie $M_{i-1},N_{j-1}$ trunchierile SVD. Matricea $M_{i-1}+N_{j-1}$ are rang $\le i+j-2$, deci, aplicând (i) lui $M+N$,
+\[
+\sigma_{i+j-1}(M+N)\le\|(M+N)-(M_{i-1}+N_{j-1})\|_2\le\|M-M_{i-1}\|_2+\|N-N_{j-1}\|_2=\sigma_i(M)+\sigma_j(N).
+\]
+Acum $A=(A-B)+B$ și $\sigma_{k+1}(B)=0$; din \eqref{eq:weyl} cu $j=k+1$: $\sigma_{i+k}(A)\le\sigma_i(A-B)$, $i=1,\dots,p-k$. Atunci
+$\|A-B\|_F^2=\sum_i\sigma_i(A-B)^2\ge\sum_{i=1}^{p-k}\sigma_{i+k}(A)^2=\sum_{j>k}\sigma_j^2$. \qedhere
+\end{proof}
+
+\begin{corolar}[stabilitate la zgomot]\label{cor:weyl}
+Pentru orice perturbație $E$ și orice $i\le p$: $|\sigma_i(A+E)-\sigma_i(A)|\le\|E\|_2$.
+\end{corolar}
+\begin{proof}
+Din \eqref{eq:weyl} cu $j=1$: $\sigma_i(A+E)\le\sigma_i(A)+\sigma_1(E)$; aplicând din nou lui $A=(A+E)+(-E)$ se obține inegalitatea inversă. \qedhere
+\end{proof}
+Deci zgomotul $E$ mută fiecare valoare singulară cu cel mult $\|E\|_2$, iar „energia'' unei componente se schimbă și ea în limite controlate.
+Corolarul nu spune nimic despre vectorii singulari când valorile singulare sunt apropiate; acolo intervine teoria Davis--Kahan \cite{golub}.
+
+\section{Legătura cu analiza componentelor principale}
+Fie $x_1,\dots,x_N\in\R^d$ imaginile vectorizate, $\mu=\frac1N\sum x_i$, iar $X_c\in\R^{N\times d}$ matricea cu rândurile $(x_i-\mu)^T$.
+Covarianța empirică este $S=\frac1{N-1}X_c^TX_c$. Dacă $X_c=U\Sigma V^T$, atunci $S=V\frac{\Sigma^T\Sigma}{N-1}V^T$:
+\emph{vectorii singulari la dreapta sunt direcțiile principale, iar varianța pe $v_i$ este $\sigma_i^2/(N-1)$}.
+
+\begin{propozitie}[optimalitatea subspațiului SVD]\label{prop:pca}
+Fie $\mathcal P_k$ mulțimea proiectorilor ortogonali de rang $k$ pe $\R^d$. Atunci
+$\displaystyle\min_{P\in\mathcal P_k}\sum_{i=1}^N\|(x_i-\mu)-P(x_i-\mu)\|^2=\sum_{j>k}\sigma_j^2,$
+atins pentru $P=V_kV_k^T$ ($V_k$ = primele $k$ coloane ale lui $V$). În particular, pentru $k=1$, $v_1$ maximizează varianța proiecțiilor.
+\end{propozitie}
+\begin{proof}
+Suma este $\|X_c-X_cP\|_F^2$ (rândurile lui $X_cP$ sunt $(Px)^T$, $P$ simetrică), iar $X_cP$ are rang $\le k$.
+Din Teorema~\ref{thm:ey}(ii), suma este $\ge\sum_{j>k}\sigma_j^2$; pentru $P=V_kV_k^T$, $X_cP=U\Sigma V^TV_kV_k^T=(X_c)_k$, deci egalitate.
+Pentru ultima afirmație: $\|x\|^2=\|Px\|^2+\|x-Px\|^2$ (Pitagora), deci minimizarea reziduului este echivalentă cu maximizarea $\sum\|Px_i\|^2$. \qedhere
+\end{proof}
+
+\paragraph{Alegerea lui $k$.} Fracția de energie păstrată este $\sum_{i\le k}\sigma_i^2/\sum_i\sigma_i^2$ (aceasta este și fracția
+de varianță explicată). Folosim două criterii: un prag pe energie (descriptiv) și validarea încrucișată pe acuratețea de clasificare (decizional).
+
+\section{Clasificare prin subspații SVD}
+Pentru fiecare clasă $c\in\{0,1\}$ (0 = inflamație, 1 = cancer) se formează $X^{(c)}$ (rândurile clasei $c$, centrate cu media \emph{globală} $\mu$),
+se calculează SVD $X^{(c)}=U^{(c)}\Sigma^{(c)}(V^{(c)})^T$ și se reține $V_k^{(c)}\in\R^{d\times k}$ (coloane ortonormate). Reziduul unui exemplu centrat $z$ este
+\[
+\rho_c(z)=\|z-V_k^{(c)}V_k^{(c)T}z\|,\qquad \hat c(z)=\arg\min_c\rho_c(z).
+\]
+\begin{propozitie}\label{prop:clas}
+(a) $\|z\|^2=\|V_k^{(c)T}z\|^2+\rho_c(z)^2$. (b) $\rho_c(z)=0\iff z\in\operatorname{span}V_k^{(c)}$.
+(c) Subspațiul $\operatorname{span}V_k^{(c)}$ minimizează suma pătratelor reziduurilor exemplelor de antrenare ale clasei $c$ printre toate subspațiile de dimensiune $k$.
+(d) Presupunem modelul $z=V_k^{(c)}a+\varepsilon$, $\varepsilon\sim\mathcal N(0,\tau^2I)$, cu aceeași $\tau$ pentru ambele clase și coeficienți $a$ necunoscuți. Atunci regula
+$\arg\min_c\rho_c(z)$ este regula verosimilității maxime generalizate (maximizată și în raport cu $a$).
+\end{propozitie}
+\begin{proof}
+(a) Pitagora, deoarece $V_kV_k^Tz\perp z-V_kV_k^Tz$. (b) rezultă din (a). (c) este Propoziția~\ref{prop:pca} aplicată datelor clasei $c$ (cu media fixată).
+(d) Densitatea este $p(z\mid a,c)\propto\exp(-\|z-V_k^{(c)}a\|^2/2\tau^2)$. Cum $V_k^{(c)}$ are coloane ortonormate, $\min_a\|z-V_ka\|=\|z-V_kV_k^Tz\|=\rho_c(z)$
+(proiecția ortogonală este cea mai apropiată), atins pentru $a=V_k^Tz$. Deci $\max_ap(z\mid a,c)\propto\exp(-\rho_c(z)^2/2\tau^2)$, maximă când $\rho_c$ este minim. \qedhere
+\end{proof}
+Scorul continuu folosit pentru curba ROC este $\rho_0(z)-\rho_1(z)$ (mare $\Rightarrow$ mai aproape de subspațiul „cancer'').
+Pentru comparație se folosesc: (i) \emph{SVD+LDA} (proiecția globală pe $k$ componente, apoi analiză discriminantă liniară) și (ii) centroidul cel mai apropiat în spațiul pixelilor (fără SVD).
+
+\section{Metodologie experimentală}\label{sec:date}
+\textbf{Date.} Fiind imposibilă folosirea de date clinice în acest cadru (acces, licență, anonimizare), s-a generat un set \emph{sintetic}:
+600 patch-uri $64\times64$ (300 per clasă), $d=4096$. Fundalul este o textură netedă; „cancerul'' este o leziune eliptică neregulată, bine delimitată,
+cu scădere puternică și omogenă a intensității; „inflamația'' este o regiune în pană, difuză, cu margini estompate și textură eterogenă. În $18\%$ din cazuri
+tiparele sunt amestecate (cancer cu halou difuz, inflamație cu focar mic), pentru a crea suprapunere. Se adaugă zgomot gaussian. Generatorul este în \texttt{src/synthetic.py};
+codul acceptă și patch-uri reale (\texttt{--real}).
+
+\textbf{Protocol.} Împărțire stratificată 70\%/30\% (420 antrenare / 180 test). SVD, media $\mu$ și toți parametrii se calculează \emph{doar} pe antrenare.
+Hiperparametrul $k$ se alege prin validare încrucișată stratificată cu 5 pliuri pe antrenare; setul de test se folosește o singură dată.
+Metrici (cancerul = clasa pozitivă): acuratețe, sensibilitate $TP/(TP+FN)$, specificitate $TN/(TN+FP)$, AUC.
+Pe date reale este obligatorie împărțirea \emph{pe pacient} (nu pe imagine), altfel apare scurgere de informație.
+
+\section{Rezultate}
+\begin{figure}[H]\centering\includegraphics[width=.72\linewidth]{../results/fig1_exemple.png}
+\caption{Exemple de patch-uri simulate și imaginile medii pe clasă.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{../results/fig2_spectru.png}
+\caption{Spectrul singular al datelor centrate. Primele 5 componente explică $10{,}7\%,\,9{,}1\%,\,7{,}3\%,\,4{,}8\%,\,4{,}1\%$ din energie; pragul de $95\%$ cere $k=260$. Zgomotul pixel cu pixel „umple'' coada spectrului, de aceea $k$ nu se alege după energie, ci prin validare.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.8\linewidth]{../results/fig3_imagini_singulare.png}
+\caption{Primele 8 imagini singulare $v_i$ (pe antrenare).}\end{figure}
+
+\paragraph{Verificarea Teoremei~\ref{thm:ey}.} Eroarea Frobenius a trunchierii coincide cu formula $(\sum_{i>k}\sigma_i^2)^{1/2}$:
+\begin{center}\small\input{tab_ey.tex}\end{center}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{../results/fig4_reconstructii.png}
+\caption{Reconstrucția unui caz de cancer cu $k=1,3,10,30$ componente.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.5\linewidth]{../results/fig5_scoruri.png}
+\caption{Proiecția pe primele două componente globale: clasele se suprapun puternic în 2D; separarea apare abia în subspații de dimensiune mai mare.}\end{figure}
+
+\paragraph{Alegerea lui $k$ (validare încrucișată, antrenare).}
+\begin{center}\small\input{tab_cv.tex}\end{center}
+\begin{figure}[H]\centering\includegraphics[width=.55\linewidth]{../results/fig6_k_cv.png}\caption{Acuratețea CV în funcție de $k$ (medie $\pm$ abatere standard pe pliuri).}\end{figure}
+Ambele metode aleg $k=30$.
+
+\paragraph{Evaluare pe setul de test ($n=180$).}
+\begin{center}\small\input{tab_test.tex}\end{center}
+Clasificatorul pe subspații SVD depășește clar atât SVD+LDA, cât și baza fără SVD. O explicație plauzibilă (nedemonstrată aici): subspațiile pe clasă
+modelează \emph{variabilitatea} din interiorul clasei (poziția și orientarea leziunii), pe care o singură direcție discriminantă sau un centroid nu o pot reprezenta.
+Intervalul de încredere este larg la $n=180$ (aproximativ $\pm2$--$3$ puncte procentuale la o acuratețe de $\approx 98\%$), deci diferențele mici între variante nu sunt concludente.
+
+\paragraph{Robustețe la zgomot și verificarea Corolarului~\ref{cor:weyl}.}
+\begin{figure}[H]\centering\includegraphics[width=.55\linewidth]{../results/fig7_zgomot.png}\caption{Acuratețea pe test la adăugarea de zgomot gaussian cu abaterea $\sigma$ (modelele sunt antrenate pe date fără zgomot suplimentar).}\end{figure}
+\begin{center}\small\input{tab_weyl.tex}\end{center}
+Deviația maximă a valorilor singulare rămâne sub $\|E\|_2$, conform teoremei. Clasificatorul pe subspații este mai bun la zgomot mic, dar degradează mai rapid la zgomot mare
+($\sigma=0{,}4$), în timp ce centroidul pe pixeli, mai puțin precis, este mai stabil.
+
+\section{Limitări și considerații etice}
+\begin{itemize}[nosep]
+\item Rezultatele provin din date simulate de autor; performanța ridicată reflectă faptul că generatorul face cele două clase distincte calitativ, nu dificultatea clinică reală.
+\item Pe imagini reale apar: variații de scaner și protocol, alinierea ROI-urilor, anotarea (confirmată prin biopsie), dezechilibru de clase, mai multe leziuni per pacient.
+\item SVD este o metodă liniară; tiparele neliniare (rotații, deformări) nu sunt capturate eficient fără aliniere prealabilă sau metode neliniare.
+\item Nu se poate trage nicio concluzie diagnostică. Orice sistem real necesită validare clinică, avizare etică și supraveghere medicală.
+\end{itemize}
+
+\section{Concluzii}
+SVD dă baze ortonormate optime pentru reprezentarea compactă a imaginilor (Teorema~\ref{thm:ey}, Prop.~\ref{prop:pca}),
+în plus spectrul se schimbă puțin la zgomot (Cor.~\ref{cor:weyl}), iar clasificarea prin reziduu minim are o justificare probabilistică (Prop.~\ref{prop:clas}).
+Pe datele simulate, clasificarea prin subspații SVD a avut acuratețe $97{,}8\%$ și AUC $0{,}997$ pe test. Următorul pas ar fi rularea
+aceluiași cod pe un set public anonimizat (de ex.\ PROSTATEx \cite{prostatex}), cu împărțire pe pacient.
+
+\begin{thebibliography}{9}
+\bibitem{golub} G.~H.~Golub, C.~F.~Van Loan, \emph{Matrix Computations}, ed.~a 4-a, Johns Hopkins Univ.\ Press, 2013.
+\bibitem{horn} R.~A.~Horn, C.~R.~Johnson, \emph{Matrix Analysis}, ed.~a 2-a, Cambridge Univ.\ Press, 2013.
+\bibitem{ey} C.~Eckart, G.~Young, The approximation of one matrix by another of lower rank, \emph{Psychometrika} 1 (1936), 211--218.
+\bibitem{mirsky} L.~Mirsky, Symmetric gauge functions and unitarily invariant norms, \emph{Quart.\ J.\ Math.} 11 (1960), 50--59.
+\bibitem{turk} M.~Turk, A.~Pentland, Eigenfaces for recognition, \emph{J.\ Cognitive Neuroscience} 3 (1991), 71--86.
+\bibitem{elden} L.~Eldén, \emph{Matrix Methods in Data Mining and Pattern Recognition}, SIAM, 2007.
+\bibitem{pirads} B.~Turkbey et al., Prostate Imaging Reporting and Data System Version 2.1, \emph{European Urology} 76 (2019), 340--351.
+\bibitem{prostatex} G.~Litjens et al., Computer-aided detection of prostate cancer in MRI, \emph{IEEE Trans.\ Med.\ Imaging} 33 (2014), 1083--1092.
+\end{thebibliography}
+\end{document}
